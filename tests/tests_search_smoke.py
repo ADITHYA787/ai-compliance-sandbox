@@ -1,10 +1,17 @@
 import os
-# import pytest
 from qdrant_client import QdrantClient
 
-def test_collection_exists():
-    snap = os.environ.get("SNAPSHOT","US-HTS-2025-10-18")
+def _client():
+    return QdrantClient(url=os.getenv("QDRANT_URL", "http://localhost:6333"))
+
+def test_hts_collection_exists():
+    snap = os.getenv("SNAPSHOT", "US-HTS-2025-10-29")
     coll = f"us_hts_{snap}"
-    qc = QdrantClient(url=os.getenv("QDRANT_URL","http://localhost:6333"))
-    info = qc.get_collection(coll)
+    info = _client().get_collection(coll)
+    assert info.status.value == "green"
+
+def test_ecfr_collection_exists():
+    snap = os.getenv("ECFR_SNAPSHOT", "US-ECFR-2025-09-29")
+    coll = f"us_ecfr_{snap}"
+    info = _client().get_collection(coll)
     assert info.status.value == "green"

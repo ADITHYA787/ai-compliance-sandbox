@@ -8,3 +8,7 @@ snapshots/
 qdrant_ntfs_backup/
 aqacs-hts
 .DS_Store
+compliance/models.py
+compliance/origin.py
+compliance/supply_chain.py
+artifacts
