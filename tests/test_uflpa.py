@@ -4,9 +4,9 @@ import pytest
 
 from compliance.uflpa_screening import (
     UflpaScreeningService,
-    normalize_name,
     location_risk,
-    uflpa_screen_from_bom,  
+    normalize_name,
+    uflpa_screen_from_bom,
 )
 
 
@@ -19,6 +19,7 @@ def sample_service():
 # ------------------------------
 # Low-level helper behavior
 # ------------------------------
+
 
 def test_normalize_strips_suffixes():
     assert normalize_name("ABC Textiles Corp., Ltd.") == "abc textiles"
@@ -33,6 +34,7 @@ def test_location_risk_primary():
 # ------------------------------
 # Direct service tests
 # ------------------------------
+
 
 def test_block_on_exact_match(sample_service):
     result = sample_service.screen_entity(
@@ -87,6 +89,7 @@ def test_adjacent_region_drives_review(sample_service):
 # (same input shape as origin determination)
 # ------------------------------
 
+
 def test_uflpa_screen_from_bom_basic_block():
     """
     uflpa_screen_from_bom should:
@@ -125,10 +128,11 @@ def test_uflpa_screen_from_bom_basic_block():
 
     # Find the blocked supplier result
     blocked = [
-        r for r in out["results"]
-        if r["entity_name"].startswith("Xinjiang Production")
+        r for r in out["results"] if r["entity_name"].startswith("Xinjiang Production")
     ]
-    assert blocked, "Expected at least one blocked / high-risk supplier for Xinjiang entity"
+    assert (
+        blocked
+    ), "Expected at least one blocked / high-risk supplier for Xinjiang entity"
     assert blocked[0]["risk_level"] in {"Blocked", "High Risk"}
 
 
@@ -151,7 +155,7 @@ def test_uflpa_screen_from_bom_deduplicates_suppliers():
         },
         {
             "name": "rib fabric",
-            "supplier_name": "Acme Textiles",      # same supplier
+            "supplier_name": "Acme Textiles",  # same supplier
             "supplier_address": "Shenzhen, China",  # same address
         },
     ]

@@ -38,7 +38,9 @@ def download_title_xml(date, title, out_dir):
     print(f"  GET {url}")
     resp = requests.get(url, timeout=120)
     if resp.status_code != 200:
-        print(f"  Error {resp.status_code} for title {title} at date {date}: {resp.text}")
+        print(
+            f"  Error {resp.status_code} for title {title} at date {date}: {resp.text}"
+        )
         resp.raise_for_status()
     out_path = out_dir / f"title-{title}.xml"
     out_path.write_bytes(resp.content)
@@ -137,23 +139,27 @@ def parse_title_xml(xml_path, snapshot_date, title_meta):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--snapshot", required=True, help="ECFR-YYYY-MM-DD (label for this run)")
+    parser.add_argument(
+        "--snapshot", required=True, help="ECFR-YYYY-MM-DD (label for this run)"
+    )
     parser.add_argument("--root", required=True, help="Root snapshots directory")
-    parser.add_argument("--date", required=True, help="YYYY-MM-DD eCFR snapshot date to use in API calls")
+    parser.add_argument(
+        "--date",
+        required=True,
+        help="YYYY-MM-DD eCFR snapshot date to use in API calls",
+    )
     args = parser.parse_args()
 
-    snapshot_label = args.snapshot      # "US-ECFR-YYYY-MM-DD"
-    snapshot_date = args.date          # "YYYY-MM-DD"
+    snapshot_label = args.snapshot  # "US-ECFR-YYYY-MM-DD"
+    snapshot_date = args.date  # "YYYY-MM-DD"
 
     root_dir = Path(args.root)
     snapshot_dir = root_dir / snapshot_label
     snapshot_dir.mkdir(parents=True, exist_ok=True)
 
-    
     xml_dir = snapshot_dir / "xml"
     xml_dir.mkdir(parents=True, exist_ok=True)
 
-    
     manifest_path = snapshot_dir / "manifest.jsonl"
 
     print(f"Using snapshot label: {snapshot_label}")

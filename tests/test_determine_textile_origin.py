@@ -12,7 +12,11 @@ def test_wholly_obtained_all_materials_same_country():
         "manufacturing_location": "Bangladesh",
     }
     materials = [
-        {"name": "cotton jersey fabric", "country_of_origin": "Bangladesh", "value": 2.5},
+        {
+            "name": "cotton jersey fabric",
+            "country_of_origin": "Bangladesh",
+            "value": 2.5,
+        },
         {"name": "sewing thread", "country": "bangladesh", "value": 0.1},  # lower-case
     ]
     processes = [
@@ -128,7 +132,10 @@ def test_not_wholly_obtained_no_processes_fallback_manufacturing_country():
     assert result["origin_country"] == "Pakistan"
     assert result["method"] == "fallback_manufacturing_country"
     assert "falling back to the manufacturing location" in result["reasoning"].lower()
-    assert result["debug"]["fallback_manufacturing_country"]["manufacturing_country_raw"] == "Pakistan"
+    assert (
+        result["debug"]["fallback_manufacturing_country"]["manufacturing_country_raw"]
+        == "Pakistan"
+    )
 
 
 def test_undetermined_when_no_mfg_country_and_no_process_data():
@@ -160,7 +167,11 @@ def test_country_normalization_case_insensitive_and_trim():
         "manufacturing_location": "  INDIA  ",  # spaces and uppercase
     }
     materials = [
-        {"name": "jersey fabric", "country_of_origin": "india", "value": 2.0},  # lowercase
+        {
+            "name": "jersey fabric",
+            "country_of_origin": "india",
+            "value": 2.0,
+        },  # lowercase
         {"name": "thread", "country": "  India ", "value": 0.1},  # spaces/mixed
     ]
     processes = []
@@ -173,8 +184,7 @@ def test_country_normalization_case_insensitive_and_trim():
     step1 = result["debug"]["step_1_wholly_obtained"]
     assert step1["manufacturing_country_normalized"] == "india"
     assert all(
-        orig["origin_normalized"] == "india"
-        for orig in step1["all_material_origins"]
+        orig["origin_normalized"] == "india" for orig in step1["all_material_origins"]
     )
 
 

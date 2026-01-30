@@ -1,8 +1,9 @@
 from __future__ import annotations
+
 from typing import Any, Dict, List, Optional
 
 from qdrant_client import QdrantClient
-from qdrant_client.http.models import Filter, FieldCondition, MatchValue, MatchText
+from qdrant_client.http.models import FieldCondition, Filter, MatchText, MatchValue
 
 
 def _f_title_part_filter(title: str = "19", part: str = "102") -> Filter:
@@ -14,13 +15,19 @@ def _f_title_part_filter(title: str = "19", part: str = "102") -> Filter:
     )
 
 
-def _f_exact_section_filter(section: str, title: str = "19", part: str = "102") -> Filter:
+def _f_exact_section_filter(
+    section: str, title: str = "19", part: str = "102"
+) -> Filter:
     base = _f_title_part_filter(title=title, part=part)
-    base.must.append(FieldCondition(key="section", match=MatchValue(value=str(section))))
+    base.must.append(
+        FieldCondition(key="section", match=MatchValue(value=str(section)))
+    )
     return base
 
 
-def _f_prefix_section_filter(section_prefix: str, title: str = "19", part: str = "102") -> Filter:
+def _f_prefix_section_filter(
+    section_prefix: str, title: str = "19", part: str = "102"
+) -> Filter:
     """
     Qdrant doesn't have a native 'startswith' for payload fields.
     We'll do a best-effort text match on the payload value.
@@ -29,7 +36,9 @@ def _f_prefix_section_filter(section_prefix: str, title: str = "19", part: str =
     you can fallback to scrolling title/part and filtering in Python.
     """
     base = _f_title_part_filter(title=title, part=part)
-    base.must.append(FieldCondition(key="section", match=MatchText(text=str(section_prefix))))
+    base.must.append(
+        FieldCondition(key="section", match=MatchText(text=str(section_prefix)))
+    )
     return base
 
 
@@ -68,7 +77,7 @@ def fetch_ecfr_sections(
             with_payload=True,
             with_vectors=False,
         )
-        
+
         # converting to dict
         def _to_snip(p) -> Dict[str, Any]:
             payload = p.payload or {}

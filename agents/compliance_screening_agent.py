@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, TypedDict
 
 from fastmcp import Client
-from langgraph.graph import StateGraph, END
+from langgraph.graph import END, StateGraph
 
-
-
-DEFAULT_MCP_SERVER = os.getenv("MCP_SERVER_SCRIPT", "mcp_servers/compliance_data_server.py")
+DEFAULT_MCP_SERVER = os.getenv(
+    "MCP_SERVER_SCRIPT", "mcp_servers/compliance_data_server.py"
+)
 
 
 # ---------------------------------------------------------------------
@@ -45,7 +45,9 @@ def _safe_list(x: Any) -> List[Any]:
 # ---------------------------------------------------------------------
 # MCP call wrapper
 # ---------------------------------------------------------------------
-async def call_mcp_tool(tool_name: str, args: Dict[str, Any], server_script: str = DEFAULT_MCP_SERVER) -> Dict[str, Any]:
+async def call_mcp_tool(
+    tool_name: str, args: Dict[str, Any], server_script: str = DEFAULT_MCP_SERVER
+) -> Dict[str, Any]:
     """
     Calls one tool on the MCP server and returns tool_result.data as dict.
     """
@@ -58,16 +60,16 @@ async def call_mcp_tool(tool_name: str, args: Dict[str, Any], server_script: str
 # LangGraph State
 # ---------------------------------------------------------------------
 class ComplianceState(TypedDict, total=False):
-    payload: Dict[str, Any] # input 
+    payload: Dict[str, Any]  # input
 
-    uflpa: Dict[str, Any] # uflpa tool
-    uflpa_overall: str # decision from the uflpa tool
+    uflpa: Dict[str, Any]  # uflpa tool
+    uflpa_overall: str  # decision from the uflpa tool
 
-    origin: Dict[str, Any] # origin tool
+    origin: Dict[str, Any]  # origin tool
     evidence_requests: List[str]
-    ecfr_evidence: Dict[str, Any] # qdrant search tool
+    ecfr_evidence: Dict[str, Any]  # qdrant search tool
 
-    report: Dict[str, Any] # final output
+    report: Dict[str, Any]  # final output
 
 
 # ---------------------------------------------------------------------
@@ -188,8 +190,6 @@ def node_build_report_not_blocked(state: ComplianceState) -> ComplianceState:
     return {**state, "report": report}
 
 
-
-
 # ---------------------------------------------------------------------
 # Graph builder
 # ---------------------------------------------------------------------
@@ -204,15 +204,23 @@ def build_compliance_graph() -> Any:
 
     g.set_entry_point("call_uflpa")
 
-    g.add_conditional_edges("call_uflpa", route_after_uflpa, {
-        "build_report_blocked": "build_report_blocked",
-        "call_origin": "call_origin",
-    })
+    g.add_conditional_edges(
+        "call_uflpa",
+        route_after_uflpa,
+        {
+            "build_report_blocked": "build_report_blocked",
+            "call_origin": "call_origin",
+        },
+    )
 
-    g.add_conditional_edges("call_origin", route_after_origin, {
-        "fetch_ecfr_evidence": "fetch_ecfr_evidence",
-        "build_report_not_blocked": "build_report_not_blocked",
-    })
+    g.add_conditional_edges(
+        "call_origin",
+        route_after_origin,
+        {
+            "fetch_ecfr_evidence": "fetch_ecfr_evidence",
+            "build_report_not_blocked": "build_report_not_blocked",
+        },
+    )
 
     g.add_edge("fetch_ecfr_evidence", "build_report_not_blocked")
 
@@ -243,9 +251,10 @@ async def run_compliance(payload: Dict[str, Any]) -> Dict[str, Any]:
         if report.get("decision") == "BLOCK":
             report["recommended_action"] = "BLOCK SHIPMENT - UFLPA risk"
         elif report.get("decision") == "REVIEW":
-            report["recommended_action"] = "HUMAN REVIEW REQUIRED - verify supplier chain and evidence"
+            report["recommended_action"] = (
+                "HUMAN REVIEW REQUIRED - verify supplier chain and evidence"
+            )
         else:
             report["recommended_action"] = "PROCEED - no UFLPA block found"
 
     return report
-

@@ -9,16 +9,15 @@ if str(ROOT) not in sys.path:
 
 from fastmcp import FastMCP
 
-# Import existing tool logic
-from compliance.uflpa_screening import uflpa_screen_from_bom as _uflpa_impl
-from compliance.origin_determination import determine_textile_origin as _origin_impl
-from compliance.ecfr_evidence import fetch_ecfr_sections_simple
-
-
 # Qdrant
 from qdrant_client import QdrantClient
-from qdrant_client.models import Filter, FieldCondition, MatchValue
+from qdrant_client.models import FieldCondition, Filter, MatchValue
 
+from compliance.ecfr_evidence import fetch_ecfr_sections_simple
+from compliance.origin_determination import determine_textile_origin as _origin_impl
+
+# Import existing tool logic
+from compliance.uflpa_screening import uflpa_screen_from_bom as _uflpa_impl
 
 # ==========================================================
 # MCP server instance
@@ -39,7 +38,7 @@ compliance_data_server = FastMCP(
 )
 
 # ==========================================================
-# Qdrant config 
+# Qdrant config
 # ==========================================================
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 ECFR_COLLECTION = os.getenv("ECFR_COLLECTION", "us_ecfr_US-ECFR-2025-09-29")
@@ -130,8 +129,10 @@ def ecfr_fetch_sections(
     Example:
       sections=["102.21", "102.1"]
     """
-    
-    collection_name = collection or os.getenv("ECFR_COLLECTION", "us_ecfr_US-ECFR-2025-09-29")
+
+    collection_name = collection or os.getenv(
+        "ECFR_COLLECTION", "us_ecfr_US-ECFR-2025-09-29"
+    )
     url = qdrant_url or os.getenv("QDRANT_URL", "http://localhost:6333")
 
     evidence = fetch_ecfr_sections_simple(
@@ -150,6 +151,7 @@ def ecfr_fetch_sections(
         "requests": sections,
         "evidence": evidence,
     }
+
 
 # ==========================================================
 # 5) Run as an MCP server (stdio / chosen transport)

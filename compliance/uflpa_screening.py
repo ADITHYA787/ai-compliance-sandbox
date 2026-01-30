@@ -5,7 +5,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from rapidfuzz import fuzz
 
@@ -15,7 +15,16 @@ from compliance.models import EntityScreeningResult
 # Keyword sets for geographic risk
 # ==========================================================
 PRIMARY_KEYWORDS = {"xinjiang", "xuar", "east turkestan"}
-SECONDARY_KEYWORDS = {"urumqi", "kashgar", "hotan", "aksu", "korla", "turpan", "ili", "tacheng"}
+SECONDARY_KEYWORDS = {
+    "urumqi",
+    "kashgar",
+    "hotan",
+    "aksu",
+    "korla",
+    "turpan",
+    "ili",
+    "tacheng",
+}
 ADJACENT_KEYWORDS = {"gansu", "qinghai"}
 
 # ==========================================================
@@ -71,7 +80,9 @@ GENERIC_TOKENS = {
 # ==========================================================
 def normalize_name(name: str) -> str:
     """Lowercase, ascii-fold, remove corporate suffixes and punctuation."""
-    folded = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    folded = (
+        unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    )
     lowered = folded.lower()
 
     # Remove common suffixes
@@ -90,7 +101,9 @@ def _normalize_for_matching(normalized_name: str) -> str:
     More aggressive normalization ONLY for similarity scoring.
     Removes generic tokens that create many false positives.
     """
-    tokens = [t for t in (normalized_name or "").split() if t and t not in GENERIC_TOKENS]
+    tokens = [
+        t for t in (normalized_name or "").split() if t and t not in GENERIC_TOKENS
+    ]
     return " ".join(tokens).strip()
 
 
@@ -153,7 +166,9 @@ class UflpaScreeningService:
                     {
                         "raw_name": base_name,
                         "normalized": normalize_name(nm),  # stored normalized for audit
-                        "match_norm": _normalize_for_matching(normalize_name(nm)),  # used for scoring
+                        "match_norm": _normalize_for_matching(
+                            normalize_name(nm)
+                        ),  # used for scoring
                     }
                 )
 
@@ -203,7 +218,9 @@ class UflpaScreeningService:
 
         return int(best_strong), int(best_weak), best_name or "", best_type
 
-    def _risk_from_scores(self, strong_score: int, weak_score: int, loc_level: str, address: str) -> Tuple[str, str]:
+    def _risk_from_scores(
+        self, strong_score: int, weak_score: int, loc_level: str, address: str
+    ) -> Tuple[str, str]:
         """
         Updated risk policy to reduce false positives.
 
@@ -245,7 +262,9 @@ class UflpaScreeningService:
         # 5) Clear
         return "Clear", "CLEAR TO PROCEED"
 
-    def screen_entity(self, entity_name: str, entity_address: str = "") -> EntityScreeningResult:
+    def screen_entity(
+        self, entity_name: str, entity_address: str = ""
+    ) -> EntityScreeningResult:
         """
         Screen a single entity name/address against the UFLPA entity list.
 
@@ -254,9 +273,13 @@ class UflpaScreeningService:
           - risk_level is your operational decision bucket.
         """
         normalized_audit = normalize_name(entity_name)  # keep for audit trail
-        strong_score, weak_score, matched_name, match_type = self._best_match(normalized_audit)
+        strong_score, weak_score, matched_name, match_type = self._best_match(
+            normalized_audit
+        )
         loc_level, loc_hits = location_risk(entity_address)
-        risk_level, recommended_action = self._risk_from_scores(strong_score, weak_score, loc_level, entity_address)
+        risk_level, recommended_action = self._risk_from_scores(
+            strong_score, weak_score, loc_level, entity_address
+        )
 
         # Candidate match threshold:
         # Use strong_score primarily; weak_score can be a secondary.
@@ -284,7 +307,9 @@ class UflpaScreeningService:
             screening_timestamp=datetime.now(timezone.utc),
         )
 
-    def screen_supply_chain(self, supply_chain_entities: List[Dict[str, str]]) -> List[EntityScreeningResult]:
+    def screen_supply_chain(
+        self, supply_chain_entities: List[Dict[str, str]]
+    ) -> List[EntityScreeningResult]:
         """Synchronous; CPU-light list processing."""
         return [
             self.screen_entity(item.get("name", ""), item.get("address", ""))

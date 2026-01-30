@@ -6,7 +6,6 @@ from pathlib import Path
 
 from lxml import etree
 
-
 CORPORATE_SUFFIXES = {
     "corp",
     "corporation",

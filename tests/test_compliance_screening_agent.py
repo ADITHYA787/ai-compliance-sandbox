@@ -1,6 +1,7 @@
-import pytest
 import json
 import pathlib
+
+import pytest
 
 from agents.compliance_screening_agent import run_compliance
 
@@ -57,7 +58,7 @@ async def test_agent_clear_flow_runs_origin():
 
     report = await run_compliance(payload)
     print("\nFINAL COMPLIANCE REPORT:\n", report)
-    
+
     # ---- Save artifact ----
     artifacts_dir = pathlib.Path("artifacts")
     artifacts_dir.mkdir(exist_ok=True)
@@ -65,15 +66,19 @@ async def test_agent_clear_flow_runs_origin():
     report_path = artifacts_dir / "report_clear_flow.json"
     report_path.write_text(json.dumps(report, indent=2, default=str))
 
-
-
     # 1) Agent produced a final report
     assert "decision" in report
     assert "uflpa" in report
     assert "origin" in report
 
     # 2) UFLPA tool ran (server contact + tool execution)
-    assert report["uflpa"]["overall"] in {"Clear", "Review", "High Risk", "Blocked", "Unknown"}
+    assert report["uflpa"]["overall"] in {
+        "Clear",
+        "Review",
+        "High Risk",
+        "Blocked",
+        "Unknown",
+    }
     assert isinstance(report["uflpa"]["suppliers_screened"], list)
     assert len(report["uflpa"]["suppliers_screened"]) >= 1
 
@@ -90,8 +95,7 @@ async def test_agent_clear_flow_runs_origin():
     else:
         # Blocked case: origin should be skipped
         assert report["origin"].get("skipped") is True
-        
-        
+
 
 @pytest.mark.asyncio
 async def test_agent_review_flow_runs_origin():
@@ -141,7 +145,7 @@ async def test_agent_review_flow_runs_origin():
 
     report = await run_compliance(payload)
     print("\nFINAL COMPLIANCE REPORT:\n", report)
-    
+
     # ---- Save artifact ----
     artifacts_dir = pathlib.Path("artifacts")
     artifacts_dir.mkdir(exist_ok=True)
@@ -149,15 +153,19 @@ async def test_agent_review_flow_runs_origin():
     report_path = artifacts_dir / "report_review_flow.json"
     report_path.write_text(json.dumps(report, indent=2, default=str))
 
-
-
     # 1) Agent produced a final report
     assert "decision" in report
     assert "uflpa" in report
     assert "origin" in report
 
     # 2) UFLPA tool ran (server contact + tool execution)
-    assert report["uflpa"]["overall"] in {"Clear", "Review", "High Risk", "Blocked", "Unknown"}
+    assert report["uflpa"]["overall"] in {
+        "Clear",
+        "Review",
+        "High Risk",
+        "Blocked",
+        "Unknown",
+    }
     assert isinstance(report["uflpa"]["suppliers_screened"], list)
     assert len(report["uflpa"]["suppliers_screened"]) >= 1
 
@@ -174,8 +182,6 @@ async def test_agent_review_flow_runs_origin():
     else:
         # Blocked case: origin should be skipped
         assert report["origin"].get("skipped") is True
-        
-        
 
 
 @pytest.mark.asyncio
@@ -216,14 +222,13 @@ async def test_agent_blocked_flow_skips_origin():
 
     report = await run_compliance(payload)
     print("\nFINAL COMPLIANCE REPORT:\n", report)
-    
+
     # ---- Save artifact ----
     artifacts_dir = pathlib.Path("artifacts")
     artifacts_dir.mkdir(exist_ok=True)
 
     report_path = artifacts_dir / "report_blocked_flow.json"
     report_path.write_text(json.dumps(report, indent=2, default=str))
-
 
     # UFLPA should be blocked
     assert report["uflpa"]["overall"] == "Blocked"

@@ -1,11 +1,12 @@
 from __future__ import annotations
-from typing import Any, Dict, List, Optional, Tuple
-from dataclasses import dataclass, asdict
 
+from dataclasses import asdict, dataclass
+from typing import Any, Dict, List, Optional, Tuple
 
 # ===============================
 # Data models (for clarity)
 # ===============================
+
 
 @dataclass
 class Material:
@@ -93,6 +94,7 @@ class OriginResult:
 # Internal helper functions
 # ===============================
 
+
 def _normalize_country(country: Optional[str]) -> str:
     if not country:
         return ""
@@ -100,7 +102,9 @@ def _normalize_country(country: Optional[str]) -> str:
 
 
 def _get_manufacturing_country(product: Product) -> Optional[str]:
-    return product.manufacturing_location or product.country_of_origin or product.country
+    return (
+        product.manufacturing_location or product.country_of_origin or product.country
+    )
 
 
 def _hs_heading(product: Product) -> str:
@@ -111,7 +115,6 @@ def _hs_heading(product: Product) -> str:
         return ""
     digits = "".join(ch for ch in product.hs_code if ch.isdigit())
     return digits[:2]
-
 
 
 def is_wholly_obtained(
@@ -132,7 +135,7 @@ def is_wholly_obtained(
     mfg_norm = _normalize_country(mfg_country)
     debug["manufacturing_country_normalized"] = mfg_norm
 
-    # check that all process step countries match manufacturing country 
+    # check that all process step countries match manufacturing country
     process_countries = []
     for step in processes:
         c_raw = step.country
@@ -147,7 +150,9 @@ def is_wholly_obtained(
         )
 
         if c_norm and c_norm != mfg_norm:
-            debug["reason"] = "Found process step with country different than manufacturing country."
+            debug["reason"] = (
+                "Found process step with country different than manufacturing country."
+            )
             debug["mismatching_process_step"] = process_countries[-1]
             debug["all_process_countries"] = process_countries
             return False, None, debug
@@ -174,15 +179,18 @@ def is_wholly_obtained(
             }
         )
         if origin_norm and origin_norm != mfg_norm:
-            debug["reason"] = "Found material with different origin than manufacturing country."
+            debug["reason"] = (
+                "Found material with different origin than manufacturing country."
+            )
             debug["mismatching_material"] = material_origins[-1]
             debug["all_material_origins"] = material_origins
             return False, None, debug
 
-    debug["reason"] = "All materials and all process steps share same country as manufacturing country."
+    debug["reason"] = (
+        "All materials and all process steps share same country as manufacturing country."
+    )
     debug["all_material_origins"] = material_origins
     return True, mfg_country, debug
-
 
 
 def _group_value_by_country(processes: List[ProcessStep]) -> Dict[str, float]:
@@ -197,7 +205,9 @@ def _group_value_by_country(processes: List[ProcessStep]) -> Dict[str, float]:
     return totals
 
 
-def _find_cut_and_sew_country(processes: List[ProcessStep]) -> Tuple[Optional[str], Dict[str, Any]]:
+def _find_cut_and_sew_country(
+    processes: List[ProcessStep],
+) -> Tuple[Optional[str], Dict[str, Any]]:
     """
     Textile-focused heuristic:
     Prefer country where cut_and_sew occurs.
@@ -224,7 +234,9 @@ def _find_cut_and_sew_country(processes: List[ProcessStep]) -> Tuple[Optional[st
 
     if not totals:
         # return first raw if nothing numeric
-        debug["reason"] = "cut_and_sew steps present but no value_added; returning first cut_and_sew country."
+        debug["reason"] = (
+            "cut_and_sew steps present but no value_added; returning first cut_and_sew country."
+        )
         return cut_sew_steps[0].country, debug
 
     winner_norm = max(totals, key=totals.get)
@@ -237,7 +249,9 @@ def _find_cut_and_sew_country(processes: List[ProcessStep]) -> Tuple[Optional[st
     return None, debug
 
 
-def _find_primary_processing_country(processes: List[ProcessStep]) -> Tuple[Optional[str], Dict[str, Any]]:
+def _find_primary_processing_country(
+    processes: List[ProcessStep],
+) -> Tuple[Optional[str], Dict[str, Any]]:
     """
     Fallback processing heuristic: max total value_added by country.
     """
@@ -252,7 +266,9 @@ def _find_primary_processing_country(processes: List[ProcessStep]) -> Tuple[Opti
     winner_norm = max(totals_all, key=totals_all.get)
     for step in processes:
         if _normalize_country(step.country) == winner_norm:
-            debug["reason"] = "Selected country with highest total value_added across processes."
+            debug["reason"] = (
+                "Selected country with highest total value_added across processes."
+            )
             return step.country, debug
 
     debug["reason"] = "Could not map winner norm back to original."
@@ -262,6 +278,7 @@ def _find_primary_processing_country(processes: List[ProcessStep]) -> Tuple[Opti
 # ===============================
 # Public API: TOOL
 # ===============================
+
 
 def determine_textile_origin(
     product_dict: Dict[str, Any],
@@ -321,7 +338,6 @@ def determine_textile_origin(
             debug=debug_all,
         ).to_dict()
 
-
     # Step 2: for apparel-like HS headings, prefer cut & sew country
     if processes:
         cut_country, debug_cut = _find_cut_and_sew_country(processes)
@@ -344,7 +360,9 @@ def determine_textile_origin(
                     "manufacturing_country": mfg_country,
                     "chosen_step_type": "cut_and_sew",
                     "chosen_country": cut_country,
-                    "cut_and_sew_steps": [asdict(p) for p in processes if p.step_type == "cut_and_sew"],
+                    "cut_and_sew_steps": [
+                        asdict(p) for p in processes if p.step_type == "cut_and_sew"
+                    ],
                 },
                 evidence_requests=default_evidence,
                 debug=debug_all,
@@ -376,7 +394,9 @@ def determine_textile_origin(
             ).to_dict()
 
     # Step 3: fallback to manufacturing
-    debug_all["fallback_manufacturing_country"] = {"manufacturing_country_raw": mfg_country}
+    debug_all["fallback_manufacturing_country"] = {
+        "manufacturing_country_raw": mfg_country
+    }
 
     if mfg_country:
         return OriginResult(
@@ -412,4 +432,3 @@ def determine_textile_origin(
         evidence_requests=[],
         debug=debug_all,
     ).to_dict()
-

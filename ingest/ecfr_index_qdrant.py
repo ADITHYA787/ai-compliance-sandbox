@@ -3,8 +3,7 @@ import json
 from pathlib import Path
 
 # from qdrant_client import QdrantClient, models
-from qdrant_client import QdrantClient
-from qdrant_client import models
+from qdrant_client import QdrantClient, models
 from sentence_transformers import SentenceTransformer
 
 
@@ -42,22 +41,32 @@ def create_collection_if_needed(client: QdrantClient, name: str, dim: int):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--snapshot", required=True, help="Snapshot label: US-ECFR-YYYY-MM-DD")
+    parser.add_argument(
+        "--snapshot", required=True, help="Snapshot label: US-ECFR-YYYY-MM-DD"
+    )
     parser.add_argument("--root", required=True, help="Root ECFR snapshots dir")
     parser.add_argument("--date", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--qdrant-url", default="http://localhost:6333", help="Qdrant endpoint, default http://localhost:6333")
-    parser.add_argument("--collection", help=("Optional override for Qdrant collection name. Default: us_ecfr_<snapshot_label>"))
+    parser.add_argument(
+        "--qdrant-url",
+        default="http://localhost:6333",
+        help="Qdrant endpoint, default http://localhost:6333",
+    )
+    parser.add_argument(
+        "--collection",
+        help=(
+            "Optional override for Qdrant collection name. Default: us_ecfr_<snapshot_label>"
+        ),
+    )
     args = parser.parse_args()
 
     snapshot_label = args.snapshot  # "US-ECFR-YYYY-MM-DD"
-    date = args.date                # "YYYY-MM-DD" 
+    date = args.date  # "YYYY-MM-DD"
     root_dir = Path(args.root)
     snapshot_dir = root_dir / snapshot_label
     manifest_path = snapshot_dir / "manifest.jsonl"
 
     if not manifest_path.exists():
         raise FileNotFoundError(f"Manifest not found: {manifest_path}")
-
 
     default_collection_name = f"us_ecfr_{snapshot_label}"
     collection_name = args.collection or default_collection_name

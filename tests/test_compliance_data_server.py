@@ -1,5 +1,6 @@
 import json
 import pathlib
+
 import pytest
 
 from agents.compliance_screening_agent import run_compliance
@@ -102,7 +103,9 @@ async def test_agent_e2e_blocked_skips_origin_and_evidence():
                 "value": 1.0,
             },
         ],
-        "processes": [{"step_type": "cut_and_sew", "country": "Vietnam", "value_added": 2.5}],
+        "processes": [
+            {"step_type": "cut_and_sew", "country": "Vietnam", "value_added": 2.5}
+        ],
     }
 
     report = await run_compliance(payload)
