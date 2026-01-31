@@ -5,11 +5,31 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Literal, Any, Dict, List, Optional, Tuple
 
 from rapidfuzz import fuzz
 
-from compliance.models import EntityScreeningResult
+# from compliance.models import EntityScreeningResult
+
+from pydantic import BaseModel
+
+
+class EntityScreeningResult(BaseModel):
+    entity_name: str
+    entity_address: str
+    normalized_name: str
+    match_found: bool
+    confidence_score: float  # 0.0–1.0
+    matched_list_entity: Optional[str] = None
+    match_type: Literal["exact", "fuzzy", "partial", "none"]
+
+    location_risk: Literal["Clear", "Adjacent Region", "High-Risk Region", "Xinjiang"]
+    location_risk_keywords: List[str] = []
+
+    risk_level: Literal["Clear", "Review", "High Risk", "Blocked"]
+    reasoning: str
+    recommended_action: str
+    screening_timestamp: datetime
 
 # ==========================================================
 # Keyword sets for geographic risk
