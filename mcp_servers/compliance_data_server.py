@@ -3,15 +3,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from fastmcp import FastMCP
 
 # Qdrant
 from qdrant_client import QdrantClient
-from qdrant_client.models import FieldCondition, Filter, MatchValue
+# from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from compliance.ecfr_evidence import fetch_ecfr_sections_simple
 from compliance.origin_determination import determine_textile_origin as _origin_impl
@@ -19,6 +15,12 @@ from compliance.origin_determination import determine_textile_origin as _origin_
 # Import existing tool logic
 from compliance.uflpa_screening import uflpa_screen_from_bom as _uflpa_impl
 
+
+# ROOT = Path(__file__).resolve().parents[1]
+# if str(ROOT) not in sys.path:
+#     sys.path.insert(0, str(ROOT))
+    
+    
 # ==========================================================
 # MCP server instance
 # ==========================================================

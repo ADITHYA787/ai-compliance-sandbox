@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from qdrant_client import QdrantClient
 from qdrant_client.http.models import FieldCondition, Filter, MatchText, MatchValue

@@ -1,4 +1,4 @@
-import pytest
+# import pytest
 
 from compliance.origin_determination import determine_textile_origin
 
