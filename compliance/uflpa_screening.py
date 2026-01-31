@@ -5,7 +5,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Literal, Any, Dict, List, Optional, Tuple
+from typing import List, Literal, Any, Dict, Optional, Tuple
 
 from rapidfuzz import fuzz
 
