@@ -2,7 +2,7 @@
 fastmcp==2.11.0
 uvicorn[standard]==0.30.6
 # httpx==0.27.2
-pydantic==2.9.2
+# pydantic==2.9.2
 python-dotenv==1.0.1
 pandas==2.2.3
 sqlalchemy==2.0.36
@@ -13,7 +13,9 @@ qdrant-client==1.11.3
 sentence-transformers==3.1.1
 requests 
 lxml
-fastmcp
-langgraph
+# fastmcp
+# langgraph
+langgraph>=0.2,<2
 pytest
 pytest-asyncio
+fastapi>=0.115.2
