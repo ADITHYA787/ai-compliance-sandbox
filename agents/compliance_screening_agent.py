@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 # from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Dict, List, TypedDict
 
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
