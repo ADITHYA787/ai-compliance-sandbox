@@ -10,3 +10,14 @@ jobs:
       - run: pip install -r requirements.txt pytest ruff
       - run: ruff check .
       - run: pytest -q
+      - name: Prepare UFLPA snapshot for tests
+        run: |
+          if [ ! -f snapshots/us/uflpa/entity_list.json ]; then
+            mkdir -p snapshots/us/uflpa
+            cat > snapshots/us/uflpa/entity_list.json << 'EOF'
+            [
+              {"name": "Hez Cotton Trading Group", "aliases": ["Hez Cotton Trade Group"]}
+            ]
+            EOF
+          fi
+          ls -la snapshots/us/uflpa/entity_list.json

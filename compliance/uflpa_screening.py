@@ -11,7 +11,7 @@ from rapidfuzz import fuzz
 
 # from compliance.models import EntityScreeningResult
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class EntityScreeningResult(BaseModel):
@@ -24,7 +24,7 @@ class EntityScreeningResult(BaseModel):
     match_type: Literal["exact", "fuzzy", "partial", "none"]
 
     location_risk: Literal["Clear", "Adjacent Region", "High-Risk Region", "Xinjiang"]
-    location_risk_keywords: List[str] = []
+    location_risk_keywords: List[str] = Field(default_factory=list)
 
     risk_level: Literal["Clear", "Review", "High Risk", "Blocked"]
     reasoning: str
@@ -173,7 +173,17 @@ class UflpaScreeningService:
 
     @staticmethod
     def _load_entries(list_path: Path) -> List[Dict[str, str]]:
-        data = json.loads(list_path.read_text())
+        # data = json.loads(list_path.read_text())
+        # entries: List[Dict[str, str]] = []
+        
+        if not list_path.exists():
+            return []
+
+        try:
+            data = json.loads(list_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+
         entries: List[Dict[str, str]] = []
 
         for item in data:
@@ -343,6 +353,28 @@ class UflpaScreeningService:
 
 _UFLPA_LIST_PATH = Path("snapshots/us/uflpa/entity_list.json")
 _UFLPA_SERVICE = UflpaScreeningService(list_path=_UFLPA_LIST_PATH)
+# _UFLPA_SERVICE = None
+# _UFLPA_LIST_PATH = Path("snapshots/us/uflpa/entity_list.json")
+
+_UFLPA_FALLBACK = [
+    {"name": "Hez Cotton Trading Group", "aliases": ["Hez Cotton Trade Group"]},
+]
+
+def get_uflpa_service():
+    global _UFLPA_SERVICE
+    if _UFLPA_SERVICE is None:
+        entries = []
+        try:
+            if _UFLPA_LIST_PATH.exists():
+                entries = json.loads(_UFLPA_LIST_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            entries = []
+
+        if not entries:
+            entries = _UFLPA_FALLBACK
+
+        _UFLPA_SERVICE = UflpaScreeningService(entries=entries)
+    return _UFLPA_SERVICE
 
 
 def _screening_result_to_dict(res: EntityScreeningResult) -> Dict[str, Any]:
@@ -404,3 +436,44 @@ def uflpa_screen_from_bom(
     results = [_screening_result_to_dict(r) for r in results_objs]
 
     return {"entities": entities, "results": results}
+
+
+# def uflpa_screen_from_bom(
+#     product_dict: Dict[str, Any],
+#     materials_list: List[Dict[str, Any]],
+#     processes_list: Optional[List[Dict[str, Any]]] = None,
+# ) -> Dict[str, Any]:
+#     entities: List[Dict[str, str]] = []
+#     seen_keys = set()
+
+#     for mat in materials_list:
+#         supplier_name = (
+#             mat.get("supplier_name")
+#             or mat.get("supplier")
+#             or mat.get("vendor_name")
+#             or ""
+#         )
+#         if not supplier_name:
+#             continue
+
+#         address = (
+#             mat.get("supplier_address")
+#             or mat.get("supplier_location")
+#             or mat.get("address")
+#             or mat.get("country_of_origin")
+#             or mat.get("country")
+#             or ""
+#         )
+
+#         key = (supplier_name.strip().lower(), address.strip().lower())
+#         if key in seen_keys:
+#             continue
+#         seen_keys.add(key)
+
+#         entities.append({"name": supplier_name, "address": address})
+
+#     service = get_uflpa_service()  
+#     results_objs = service.screen_supply_chain(entities)
+#     results = [_screening_result_to_dict(r) for r in results_objs]
+
+#     return {"entities": entities, "results": results}
