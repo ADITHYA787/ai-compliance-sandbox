@@ -1,6 +1,9 @@
-from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse
+# from fastapi import FastAPI, Query
 from datetime import datetime
+
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+
 from api.routes import v1
 
 app = FastAPI(title="AQACS DEV API", version="0.0.1")
@@ -47,7 +50,7 @@ def health():
     return {
         "status": "ok",
         "env": "dev",
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": datetime.utcnow().isoformat() + "Z",
     }
 
 

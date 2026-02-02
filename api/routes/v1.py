@@ -1,15 +1,18 @@
+import os
 from functools import lru_cache
 from typing import Any, Iterable
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-from common.snapshot import active_snapshot_id
-from common.sections import chapter_to_section
-from common.store import Store
-import os
-from qdrant_client import QdrantClient, models
+
+# from qdrant_client import QdrantClient, models
+from qdrant_client import QdrantClient
 from sentence_transformers import SentenceTransformer
 from transformers import pipeline
+
+from common.sections import chapter_to_section
+from common.snapshot import active_snapshot_id
+from common.store import Store
 
 router = APIRouter()
 store = Store()
@@ -128,7 +131,7 @@ def search(q: str = Query(..., min_length=2), limit: int = 10):
                     "col2": r.get("rate_col2"),
                 },
                 "dev_citation": f"HTSUS §{chapter_to_section(r.get('chapter'))}, "
-                                f"Ch.{r.get('chapter')}, {r.get('hts10')}",
+                f"Ch.{r.get('chapter')}, {r.get('hts10')}",
             }
             for r in rows
         ],
@@ -190,7 +193,9 @@ def qa(req: QARequest):
 
     snapshot = active_snapshot_id()
     collection = f"us_hts_{snapshot}"
-    query_vec = _encoder.encode([f"query: {req.question}"], normalize_embeddings=True)[0]
+    query_vec = _encoder.encode([f"query: {req.question}"], normalize_embeddings=True)[
+        0
+    ]
 
     limit = max(1, min(req.limit, 12))
     try:
@@ -254,7 +259,9 @@ def qa(req: QARequest):
 
     best = max(answers, key=lambda a: a["score"])
     confidence = best["score"]
-    answer_text = best["answer"] or "No confident answer found; review the supporting sources."
+    answer_text = (
+        best["answer"] or "No confident answer found; review the supporting sources."
+    )
     if confidence < MIN_QA_SCORE:
         answer_text = "No confident answer found; review the supporting sources."
         confidence = 0.0

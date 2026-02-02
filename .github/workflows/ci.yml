@@ -10,3 +10,9 @@ jobs:
       - run: pip install -r requirements.txt pytest ruff
       - run: ruff check .
       - run: pytest -q
+      - name: Create minimal UFLPA snapshot for tests
+        run: |
+          mkdir -p snapshots/us/uflpa
+          echo '[{"name":"Hez Cotton Trading Group","aliases":["Hez Cotton Trade Group"]}]' > snapshots/us/uflpa/entity_list.json
+      - run: ruff check .
+      - run: pytest -q
