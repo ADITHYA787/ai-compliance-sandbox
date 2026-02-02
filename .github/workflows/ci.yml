@@ -13,10 +13,6 @@ jobs:
       - name: Create minimal UFLPA snapshot for tests
         run: |
           mkdir -p snapshots/us/uflpa
-          cat > snapshots/us/uflpa/entity_list.json << 'EOF'
-          [
-            {"name": "Hez Cotton Trading Group", "aliases": ["Hez Cotton Trade Group"]}
-          ]
-          EOF
+          echo '[{"name":"Hez Cotton Trading Group","aliases":["Hez Cotton Trade Group"]}]' > snapshots/us/uflpa/entity_list.json
       - run: ruff check .
       - run: pytest -q

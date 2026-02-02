@@ -3,8 +3,9 @@ import os
 # from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastmcp import FastMCP
-# from mcp.server.fastmcp import FastMCP
+# from fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP
+
 
 # Qdrant
 from qdrant_client import QdrantClient

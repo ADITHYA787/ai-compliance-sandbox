@@ -9,8 +9,8 @@ from typing import Any, Dict, List, TypedDict
 # from fastmcp import Client
 # from fastmcp.client.transports import StdioTransport
 import json
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.session import ClientSession
 from langgraph.graph import END, StateGraph
 
 # DEFAULT_MCP_SERVER = os.getenv(
@@ -103,33 +103,66 @@ def _build_server_params(server_script: str) -> StdioServerParameters:
         env=env,
     )
 
+def _server_params(server_script: str) -> StdioServerParameters:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    return StdioServerParameters(
+        command=sys.executable,
+        args=[server_script],
+        cwd=str(PROJECT_ROOT),
+        env=env,
+    )
 
 async def call_mcp_tool(
     tool_name: str,
     args: Dict[str, Any],
     server_script: str = DEFAULT_MCP_SERVER,
 ) -> Dict[str, Any]:
-    server_params = _build_server_params(server_script)
+    server_params = _server_params(server_script)
 
     async with stdio_client(server_params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             result = await session.call_tool(tool_name, args)
 
-            # Prefer structured content if the server provides it
-            structured = getattr(result, "structuredContent", None)
-            if structured is not None:
-                return structured
+            if result.structuredContent is not None:
+                data = result.structuredContent
+            else:
+                
+                data = {"text": getattr(result.content[0], "text", "")} if result.content else {}
 
-            # Otherwise parse text payload (some servers return JSON-as-text)
-            if result.content and hasattr(result.content[0], "text"):
-                txt = result.content[0].text
-                try:
-                    return json.loads(txt)
-                except json.JSONDecodeError:
-                    return {"text": txt}
+            if isinstance(data, dict) and "result" in data and isinstance(data["result"], dict):
+                return data["result"]
 
-            return {}
+            return data
+
+
+# async def call_mcp_tool(
+#     tool_name: str,
+#     args: Dict[str, Any],
+#     server_script: str = DEFAULT_MCP_SERVER,
+# ) -> Dict[str, Any]:
+#     server_params = _build_server_params(server_script)
+
+#     async with stdio_client(server_params) as (read, write):
+#         async with ClientSession(read, write) as session:
+#             await session.initialize()
+#             result = await session.call_tool(tool_name, args)
+
+#             # Prefer structured content if the server provides it
+#             structured = getattr(result, "structuredContent", None)
+#             if structured is not None:
+#                 return structured
+
+#             # Otherwise parse text payload (some servers return JSON-as-text)
+#             if result.content and hasattr(result.content[0], "text"):
+#                 txt = result.content[0].text
+#                 try:
+#                     return json.loads(txt)
+#                 except json.JSONDecodeError:
+#                     return {"text": txt}
+
+#             return {}
 
 
 
