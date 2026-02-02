@@ -361,19 +361,23 @@ _UFLPA_FALLBACK = [
 ]
 
 def get_uflpa_service():
+    # global _UFLPA_SERVICE
+    # if _UFLPA_SERVICE is None:
+    #     entries = []
+    #     try:
+    #         if _UFLPA_LIST_PATH.exists():
+    #             entries = json.loads(_UFLPA_LIST_PATH.read_text(encoding="utf-8"))
+    #     except Exception:
+    #         entries = []
+
+    #     if not entries:
+    #         entries = _UFLPA_FALLBACK
+
+    #     _UFLPA_SERVICE = UflpaScreeningService(entries=entries)
+    # return _UFLPA_SERVICE
     global _UFLPA_SERVICE
     if _UFLPA_SERVICE is None:
-        entries = []
-        try:
-            if _UFLPA_LIST_PATH.exists():
-                entries = json.loads(_UFLPA_LIST_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            entries = []
-
-        if not entries:
-            entries = _UFLPA_FALLBACK
-
-        _UFLPA_SERVICE = UflpaScreeningService(entries=entries)
+        _UFLPA_SERVICE = UflpaScreeningService(list_path=_UFLPA_LIST_PATH)
     return _UFLPA_SERVICE
 
 
@@ -432,7 +436,8 @@ def uflpa_screen_from_bom(
 
         entities.append({"name": supplier_name, "address": address})
 
-    results_objs = _UFLPA_SERVICE.screen_supply_chain(entities)
+    # results_objs = _UFLPA_SERVICE.screen_supply_chain(entities)
+    results_objs = get_uflpa_service().screen_supply_chain(entities)
     results = [_screening_result_to_dict(r) for r in results_objs]
 
     return {"entities": entities, "results": results}

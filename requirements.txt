@@ -23,6 +23,8 @@
 
 
 mcp>=1.10.0
+fastmcp==2.11.0
+python-dotenv
 langgraph>=0.2
 pydantic>=2.11.7
 python-dotenv>=1.1.0
