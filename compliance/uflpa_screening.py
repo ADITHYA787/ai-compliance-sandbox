@@ -8,9 +8,6 @@ from pathlib import Path
 from typing import List, Literal, Any, Dict, Optional, Tuple
 
 from rapidfuzz import fuzz
-
-# from compliance.models import EntityScreeningResult
-
 from pydantic import BaseModel, Field
 
 
@@ -361,20 +358,6 @@ _UFLPA_FALLBACK = [
 ]
 
 def get_uflpa_service():
-    # global _UFLPA_SERVICE
-    # if _UFLPA_SERVICE is None:
-    #     entries = []
-    #     try:
-    #         if _UFLPA_LIST_PATH.exists():
-    #             entries = json.loads(_UFLPA_LIST_PATH.read_text(encoding="utf-8"))
-    #     except Exception:
-    #         entries = []
-
-    #     if not entries:
-    #         entries = _UFLPA_FALLBACK
-
-    #     _UFLPA_SERVICE = UflpaScreeningService(entries=entries)
-    # return _UFLPA_SERVICE
     global _UFLPA_SERVICE
     if _UFLPA_SERVICE is None:
         _UFLPA_SERVICE = UflpaScreeningService(list_path=_UFLPA_LIST_PATH)
@@ -441,44 +424,3 @@ def uflpa_screen_from_bom(
     results = [_screening_result_to_dict(r) for r in results_objs]
 
     return {"entities": entities, "results": results}
-
-
-# def uflpa_screen_from_bom(
-#     product_dict: Dict[str, Any],
-#     materials_list: List[Dict[str, Any]],
-#     processes_list: Optional[List[Dict[str, Any]]] = None,
-# ) -> Dict[str, Any]:
-#     entities: List[Dict[str, str]] = []
-#     seen_keys = set()
-
-#     for mat in materials_list:
-#         supplier_name = (
-#             mat.get("supplier_name")
-#             or mat.get("supplier")
-#             or mat.get("vendor_name")
-#             or ""
-#         )
-#         if not supplier_name:
-#             continue
-
-#         address = (
-#             mat.get("supplier_address")
-#             or mat.get("supplier_location")
-#             or mat.get("address")
-#             or mat.get("country_of_origin")
-#             or mat.get("country")
-#             or ""
-#         )
-
-#         key = (supplier_name.strip().lower(), address.strip().lower())
-#         if key in seen_keys:
-#             continue
-#         seen_keys.add(key)
-
-#         entities.append({"name": supplier_name, "address": address})
-
-#     service = get_uflpa_service()  
-#     results_objs = service.screen_supply_chain(entities)
-#     results = [_screening_result_to_dict(r) for r in results_objs]
-
-#     return {"entities": entities, "results": results}

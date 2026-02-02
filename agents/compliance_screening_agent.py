@@ -3,18 +3,14 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
-# from dataclasses import dataclass
 from typing import Any, Dict, List, TypedDict
 
-# from fastmcp import Client
-# from fastmcp.client.transports import StdioTransport
+
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.session import ClientSession
 from langgraph.graph import END, StateGraph
 
-# DEFAULT_MCP_SERVER = os.getenv(
-#     "MCP_SERVER_SCRIPT", "mcp_servers/compliance_data_server.py"
-# )
+
 # --- Project root (repo root) ---
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,37 +50,6 @@ def _safe_list(x: Any) -> List[Any]:
     return x if isinstance(x, list) else []
 
 
-# ---------------------------------------------------------------------
-# MCP call wrapper
-# ---------------------------------------------------------------------
-# def _build_transport(server_script: str) -> StdioTransport:
-#     # Start from current env, because stdio transport won't automatically inherit shell env.
-#     env = dict(os.environ)
-
-#     # Ensure the server subprocess can import your local modules like `compliance.*`
-#     env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-
-#     return StdioTransport(
-#         command=sys.executable,          # use same interpreter as tests/agent
-#         args=[server_script],
-#         cwd=str(PROJECT_ROOT),           # make repo root the working directory
-#         env=env,
-#         keep_alive=False,                # recommended for tests to avoid cross-test state
-#     )
-
-
-# async def call_mcp_tool(
-#     tool_name: str,
-#     args: Dict[str, Any],
-#     server_script: str = DEFAULT_MCP_SERVER,
-# ) -> Dict[str, Any]:
-#     transport = _build_transport(server_script)
-#     client = Client(transport)
-
-#     async with client:
-#         res = await client.call_tool(tool_name, args)
-#         return res.data
-    
 
 # ---------------------------------------------------------------------
 # MCP call wrapper (MCP SDK stdio client)
@@ -135,33 +100,6 @@ async def call_mcp_tool(
 
             return data
 
-
-# async def call_mcp_tool(
-#     tool_name: str,
-#     args: Dict[str, Any],
-#     server_script: str = DEFAULT_MCP_SERVER,
-# ) -> Dict[str, Any]:
-#     server_params = _build_server_params(server_script)
-
-#     async with stdio_client(server_params) as (read, write):
-#         async with ClientSession(read, write) as session:
-#             await session.initialize()
-#             result = await session.call_tool(tool_name, args)
-
-#             # Prefer structured content if the server provides it
-#             structured = getattr(result, "structuredContent", None)
-#             if structured is not None:
-#                 return structured
-
-#             # Otherwise parse text payload (some servers return JSON-as-text)
-#             if result.content and hasattr(result.content[0], "text"):
-#                 txt = result.content[0].text
-#                 try:
-#                     return json.loads(txt)
-#                 except json.JSONDecodeError:
-#                     return {"text": txt}
-
-#             return {}
 
 
 
