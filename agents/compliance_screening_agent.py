@@ -6,8 +6,11 @@ from pathlib import Path
 # from dataclasses import dataclass
 from typing import Any, Dict, List, TypedDict
 
-from fastmcp import Client
-from fastmcp.client.transports import StdioTransport
+# from fastmcp import Client
+# from fastmcp.client.transports import StdioTransport
+import json
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 from langgraph.graph import END, StateGraph
 
 # DEFAULT_MCP_SERVER = os.getenv(
@@ -55,28 +58,49 @@ def _safe_list(x: Any) -> List[Any]:
 # ---------------------------------------------------------------------
 # MCP call wrapper
 # ---------------------------------------------------------------------
+# def _build_transport(server_script: str) -> StdioTransport:
+#     # Start from current env, because stdio transport won't automatically inherit shell env.
+#     env = dict(os.environ)
+
+#     # Ensure the server subprocess can import your local modules like `compliance.*`
+#     env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+
+#     return StdioTransport(
+#         command=sys.executable,          # use same interpreter as tests/agent
+#         args=[server_script],
+#         cwd=str(PROJECT_ROOT),           # make repo root the working directory
+#         env=env,
+#         keep_alive=False,                # recommended for tests to avoid cross-test state
+#     )
+
+
 # async def call_mcp_tool(
-#     tool_name: str, args: Dict[str, Any], server_script: str = DEFAULT_MCP_SERVER
+#     tool_name: str,
+#     args: Dict[str, Any],
+#     server_script: str = DEFAULT_MCP_SERVER,
 # ) -> Dict[str, Any]:
-#     """
-#     Calls one tool on the MCP server and returns tool_result.data as dict.
-#     """
-#     async with Client(server_script) as client:
+#     transport = _build_transport(server_script)
+#     client = Client(transport)
+
+#     async with client:
 #         res = await client.call_tool(tool_name, args)
 #         return res.data
-def _build_transport(server_script: str) -> StdioTransport:
-    # Start from current env, because stdio transport won't automatically inherit shell env.
+    
+
+# ---------------------------------------------------------------------
+# MCP call wrapper (MCP SDK stdio client)
+# ---------------------------------------------------------------------
+def _build_server_params(server_script: str) -> StdioServerParameters:
     env = dict(os.environ)
 
     # Ensure the server subprocess can import your local modules like `compliance.*`
     env["PYTHONPATH"] = str(PROJECT_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
 
-    return StdioTransport(
-        command=sys.executable,          # use same interpreter as tests/agent
+    return StdioServerParameters(
+        command=sys.executable,      # same interpreter as tests/agent
         args=[server_script],
-        cwd=str(PROJECT_ROOT),           # make repo root the working directory
+        cwd=str(PROJECT_ROOT),       # repo root as working directory
         env=env,
-        keep_alive=False,                # recommended for tests to avoid cross-test state
     )
 
 
@@ -85,13 +109,29 @@ async def call_mcp_tool(
     args: Dict[str, Any],
     server_script: str = DEFAULT_MCP_SERVER,
 ) -> Dict[str, Any]:
-    transport = _build_transport(server_script)
-    client = Client(transport)
+    server_params = _build_server_params(server_script)
 
-    async with client:
-        res = await client.call_tool(tool_name, args)
-        return res.data
-    
+    async with stdio_client(server_params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.call_tool(tool_name, args)
+
+            # Prefer structured content if the server provides it
+            structured = getattr(result, "structuredContent", None)
+            if structured is not None:
+                return structured
+
+            # Otherwise parse text payload (some servers return JSON-as-text)
+            if result.content and hasattr(result.content[0], "text"):
+                txt = result.content[0].text
+                try:
+                    return json.loads(txt)
+                except json.JSONDecodeError:
+                    return {"text": txt}
+
+            return {}
+
+
 
 # ---------------------------------------------------------------------
 # LangGraph State

@@ -18,3 +18,5 @@ jobs:
             {"name": "Hez Cotton Trading Group", "aliases": ["Hez Cotton Trade Group"]}
           ]
           EOF
+      - run: ruff check .
+      - run: pytest -q

@@ -23,7 +23,6 @@
 
 
 mcp>=1.10.0
-fastmcp==2.11.0
 python-dotenv
 langgraph>=0.2
 pydantic>=2.11.7
@@ -33,6 +32,7 @@ pytest
 pytest-asyncio
 rapidfuzz
 requests
+ruff
 lxml
 qdrant-client
 sentence-transformers
