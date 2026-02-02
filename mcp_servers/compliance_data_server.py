@@ -1,6 +1,4 @@
 import os
-# import sys
-# from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 # from fastmcp import FastMCP
@@ -9,7 +7,6 @@ from mcp.server.fastmcp import FastMCP
 
 # Qdrant
 from qdrant_client import QdrantClient
-# from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from compliance.ecfr_evidence import fetch_ecfr_sections_simple
 from compliance.origin_determination import determine_textile_origin as _origin_impl

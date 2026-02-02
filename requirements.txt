@@ -1,27 +1,3 @@
-# # fastapi==0.115.2
-# fastmcp==2.11.0
-# uvicorn[standard]==0.30.6
-# # httpx==0.27.2
-# # pydantic==2.9.2
-# # python-dotenv==1.0.1
-# python-dotenv>=1.1.0
-# pandas==2.2.3
-# sqlalchemy==2.0.36
-# psycopg[binary]==3.2.3
-# redis==5.1.1
-# rapidfuzz==3.9.7
-# qdrant-client==1.11.3
-# sentence-transformers==3.1.1
-# requests 
-# lxml
-# # fastmcp
-# # langgraph
-# langgraph>=0.2,<2
-# pytest
-# pytest-asyncio
-# fastapi>=0.115.2
-
-
 mcp
 python-dotenv
 langgraph>=0.2
