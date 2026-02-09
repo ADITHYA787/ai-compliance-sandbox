@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from .state import OrchestratorState
 from .policies import OrchestratorPolicies, DEFAULT_POLICIES
+
+# ✅ Import the real compliance agent entrypoint (the code you provided)
+from compliance_screening_agent import run_compliance
 
 
 def _utc_now() -> str:
@@ -16,32 +19,41 @@ def _bump_retry(state: OrchestratorState, key: str) -> None:
     state["retries"][key] = state["retries"].get(key, 0) + 1
 
 
-def _log_tool_call(state: OrchestratorState, tool: str, method: str, status: str, meta: Dict[str, Any] | None = None):
+def _log_tool_call(
+    state: OrchestratorState,
+    tool: str,
+    method: str,
+    status: str,
+    meta: Dict[str, Any] | None = None,
+):
     state.setdefault("tool_calls", [])
-    state["tool_calls"].append({
-        "tool": tool,
-        "method": method,
-        "timestamp": _utc_now(),
-        "status": status,  # "ok" | "error"
-        "meta": meta or {},
-    })
+    state["tool_calls"].append(
+        {
+            "tool": tool,
+            "method": method,
+            "timestamp": _utc_now(),
+            "status": status,  # "ok" | "error"
+            "meta": meta or {},
+        }
+    )
 
 
 # -------------------------
-# Agent nodes (STUBS)
-# Replace bodies with real agent calls (which internally call MCP via JSON-RPC)
+# Ingestion node (STUB - unchanged)
 # -------------------------
-
 def run_ingestion_agent(state: OrchestratorState) -> OrchestratorState:
     _bump_retry(state, "ingestion")
 
-    # STUB: pretend MCP doc processor extracted data
-    _log_tool_call(state, tool="document-processor", method="extract", status="ok", meta={"source": "stub"})
+    _log_tool_call(
+        state,
+        tool="document-processor",
+        method="extract",
+        status="ok",
+        meta={"source": "stub"},
+    )
 
     state["extracted_json"] = {
-        "line_items": [
-            {"description": "Cotton t-shirt", "qty": 100, "unit_price": 5.0},
-        ],
+        "line_items": [{"description": "Cotton t-shirt", "qty": 100, "unit_price": 5.0}],
         "parties": {"exporter": "Example Export LLC", "importer": "Example Import Inc"},
         "declared_origin": "VN",
     }
@@ -49,12 +61,26 @@ def run_ingestion_agent(state: OrchestratorState) -> OrchestratorState:
     return state
 
 
+# -------------------------
+# HTS node (STUB - unchanged)
+# -------------------------
 def run_hts_agent(state: OrchestratorState) -> OrchestratorState:
     _bump_retry(state, "hts")
 
-    # STUB: pretend dense search + duty verification ran
-    _log_tool_call(state, tool="legal-memory-server", method="dense_search", status="ok", meta={"source": "stub"})
-    _log_tool_call(state, tool="compliance-data-server", method="verify_duty", status="ok", meta={"source": "stub"})
+    _log_tool_call(
+        state,
+        tool="legal-memory-server",
+        method="dense_search",
+        status="ok",
+        meta={"source": "stub"},
+    )
+    _log_tool_call(
+        state,
+        tool="compliance-data-server",
+        method="verify_duty",
+        status="ok",
+        meta={"source": "stub"},
+    )
 
     state["hts_candidates"] = [
         {"code": "6109.10.00", "score": 0.78, "evidence_refs": ["ruling:ABC123"]},
@@ -69,36 +95,95 @@ def run_hts_agent(state: OrchestratorState) -> OrchestratorState:
     return state
 
 
-def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
+# -------------------------
+# Compliance node (REAL - calls your compliance_screening_agent)
+# -------------------------
+async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
+    """
+    Integrates the real Compliance Screening Agent graph (async) via run_compliance(payload).
+
+    We:
+      - build payload from extracted_json + shipment_meta (you can adjust mapping)
+      - await run_compliance(payload)
+      - map report -> orchestrator state fields:
+          compliance_final: full report
+          compliance_findings: UFLPA results list if present
+          compliance_risk: derived from report["gate"]
+    """
     _bump_retry(state, "compliance")
 
-    # STUB: pretend screening checks ran
-    _log_tool_call(state, tool="compliance-data-server", method="uflpa_screen", status="ok", meta={"source": "stub"})
+    try:
+        extracted = state.get("extracted_json", {}) or {}
+        shipment_meta = state.get("shipment_meta", {}) or {}
 
-    state["compliance_findings"] = []
-    state["compliance_risk"] = "low"
-    state["compliance_final"] = {"summary": "No matches found. Low risk."}
+        # ---- Build payload for compliance_screening_agent ----
+        # Your agent expects a "payload" dict with the BOM/supplier/origin signals.
+        # We pass through everything we have so the agent can use what it needs.
+        payload = {
+            "extracted_json": extracted,
+            "shipment_meta": shipment_meta,
+        }
+
+        _log_tool_call(
+            state,
+            tool="compliance-screening-agent",
+            method="run_compliance",
+            status="ok",
+            meta={"note": "Invoking compliance_screening_agent.run_compliance(payload)"},
+        )
+
+        report = await run_compliance(payload)
+
+        # ---- Map report -> orchestrator state ----
+        state["compliance_final"] = report
+
+        # findings: use uflpa.details.results if present
+        details = (report.get("uflpa", {}) or {}).get("details", {}) or {}
+        findings = details.get("results") or []
+        state["compliance_findings"] = findings if isinstance(findings, list) else []
+
+        # risk mapping from gate
+        gate = report.get("gate", "Review")
+        if gate == "Clear":
+            state["compliance_risk"] = "low"
+        elif gate == "Review":
+            state["compliance_risk"] = "medium"
+        else:
+            # "High Risk" or "Blocked" => high
+            state["compliance_risk"] = "high"
+
+    except Exception as e:
+        _log_tool_call(
+            state,
+            tool="compliance-screening-agent",
+            method="run_compliance",
+            status="error",
+            meta={"error": str(e)},
+        )
+        state.setdefault("errors", []).append({"step": "compliance", "error": str(e)})
+
+        # If compliance fails hard, default to review (safe)
+        state["compliance_risk"] = "high"
+        state["compliance_final"] = {"error": str(e), "note": "Compliance agent failed; defaulting to high risk."}
+        state["compliance_findings"] = []
+
     return state
 
 
 # -------------------------
-# Confidence gate + finalize
+# Confidence gate + finalize (unchanged)
 # -------------------------
-
 def confidence_gate(state: OrchestratorState, policies: OrchestratorPolicies = DEFAULT_POLICIES) -> OrchestratorState:
     doc_score = float(state.get("doc_quality", {}).get("score", 0.0))
     hts_conf = float(state.get("hts_final", {}).get("confidence", 0.0))
     comp_risk = state.get("compliance_risk", "medium")
 
-    # Simple scoring v1: weighted doc + HTS, then hard override for high risk
     score = 0.4 * doc_score + 0.6 * hts_conf
     state["confidence"] = float(score)
 
-    # Human review logic
     if comp_risk == "high":
         state["needs_human_review"] = True
     else:
-        # If not high risk, only escalate if we can’t fix via retries (router decides next)
         state["needs_human_review"] = False
 
     return state
@@ -122,6 +207,7 @@ def finalize(state: OrchestratorState, policies: OrchestratorPolicies = DEFAULT_
         "extracted_json": state.get("extracted_json"),
         "hts_final": state.get("hts_final"),
         "compliance_final": state.get("compliance_final"),
+        "compliance_risk": state.get("compliance_risk"),
         "confidence": state.get("confidence"),
         "decision": decision,
         "tool_calls": state.get("tool_calls", []),
