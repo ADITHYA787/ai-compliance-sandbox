@@ -1,6 +1,7 @@
 from orchestrator.nodes import confidence_gate
 from orchestrator.policies import DEFAULT_POLICIES
 
+
 def test_confidence_gate_sets_score():
     state = {
         "doc_quality": {"score": 0.8},

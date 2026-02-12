@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import cast
 from .state import OrchestratorState, Route
 from .policies import OrchestratorPolicies, DEFAULT_POLICIES
 
@@ -17,9 +16,9 @@ def supervisor_router(state: OrchestratorState, policies: OrchestratorPolicies =
     """
     Deterministic routing rules (v1).
     """
-    # Always escalate if compliance risk is high
-    if state.get("compliance_risk") == "high":
-        return "finalize"
+    # Always escalate to HITL if compliance risk is high (once compliance has run)
+    if state.get("compliance_risk") == "high" and "compliance_final" in state:
+        return "human_review"
 
     # Missing core outputs -> run respective agent
     if "extracted_json" not in state:
@@ -37,9 +36,9 @@ def post_confidence_router(state: OrchestratorState, policies: OrchestratorPolic
     """
     After confidence gate decides if we finalize or attempt correction.
     """
-    # if needs human review -> finalize
+    # if needs human review -> HITL
     if state.get("needs_human_review"):
-        return "finalize"
+        return "human_review"
 
     conf = float(state.get("confidence", 0.0))
 
@@ -58,4 +57,4 @@ def post_confidence_router(state: OrchestratorState, policies: OrchestratorPolic
         return "hts"
 
     # If we can’t improve automatically, escalate
-    return "finalize"
+    return "human_review"

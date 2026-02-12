@@ -3,9 +3,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict
 
+from langgraph.types import interrupt
+
 from .state import OrchestratorState
 from .policies import OrchestratorPolicies, DEFAULT_POLICIES
-
 
 from compliance_screening_agent import run_compliance
 
@@ -116,9 +117,6 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
         extracted = state.get("extracted_json", {}) or {}
         shipment_meta = state.get("shipment_meta", {}) or {}
 
-        # ---- Build payload for compliance_screening_agent ----
-        # Your agent expects a "payload" dict with the BOM/supplier/origin signals.
-        # We pass through everything we have so the agent can use what it needs.
         payload = {
             "extracted_json": extracted,
             "shipment_meta": shipment_meta,
@@ -134,22 +132,18 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
 
         report = await run_compliance(payload)
 
-        # ---- Map report -> orchestrator state ----
         state["compliance_final"] = report
 
-        # findings: use uflpa.details.results if present
         details = (report.get("uflpa", {}) or {}).get("details", {}) or {}
         findings = details.get("results") or []
         state["compliance_findings"] = findings if isinstance(findings, list) else []
 
-        # risk mapping from gate
         gate = report.get("gate", "Review")
         if gate == "Clear":
             state["compliance_risk"] = "low"
         elif gate == "Review":
             state["compliance_risk"] = "medium"
         else:
-            # "High Risk" or "Blocked" => high
             state["compliance_risk"] = "high"
 
     except Exception as e:
@@ -162,7 +156,6 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
         )
         state.setdefault("errors", []).append({"step": "compliance", "error": str(e)})
 
-        # If compliance fails hard, default to review (safe)
         state["compliance_risk"] = "high"
         state["compliance_final"] = {"error": str(e), "note": "Compliance agent failed; defaulting to high risk."}
         state["compliance_findings"] = []
@@ -171,7 +164,56 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
 
 
 # -------------------------
-# Confidence gate + finalize (unchanged)
+# Human Review node (HITL)
+# -------------------------
+def human_review_node(state: OrchestratorState) -> OrchestratorState:
+    """Pause the graph for human intervention.
+
+    The execution will halt here and return an interrupt payload to the caller/UI.
+    The UI resumes the graph with a payload like:
+      {"action": "approve"|"reject"|"correct", "notes": "...", "overrides": {...}}
+    """
+    state["human_review_status"] = "pending"
+    state["human_review_required"] = True
+
+    payload_for_human = {
+        "confidence": state.get("confidence"),
+        "needs_human_review": state.get("needs_human_review"),
+        "compliance_risk": state.get("compliance_risk"),
+        "doc_quality": state.get("doc_quality"),
+        "hts_final": state.get("hts_final"),
+        "compliance_final": state.get("compliance_final"),
+        "errors": state.get("errors", []),
+    }
+
+    human_response = interrupt(payload_for_human) or {}
+
+    state["human_notes"] = str(human_response.get("notes", ""))
+    overrides = human_response.get("overrides") or {}
+    state["human_overrides"] = overrides if isinstance(overrides, dict) else {}
+
+    action = human_response.get("action", "approve")
+    if action == "reject":
+        state["human_review_status"] = "rejected"
+    elif action == "correct":
+        state["human_review_status"] = "corrected"
+
+        # Minimal override application (extend as needed)
+        if "hts_code" in state["human_overrides"] and state.get("hts_final"):
+            state["hts_final"]["code"] = state["human_overrides"]["hts_code"]
+
+        if "declared_origin" in state["human_overrides"] and state.get("extracted_json"):
+            state["extracted_json"]["declared_origin"] = state["human_overrides"]["declared_origin"]
+    else:
+        state["human_review_status"] = "approved"
+
+    state["human_review_required"] = False
+    state["needs_human_review"] = False
+    return state
+
+
+# -------------------------
+# Confidence gate + finalize
 # -------------------------
 def confidence_gate(state: OrchestratorState, policies: OrchestratorPolicies = DEFAULT_POLICIES) -> OrchestratorState:
     doc_score = float(state.get("doc_quality", {}).get("score", 0.0))
@@ -181,11 +223,8 @@ def confidence_gate(state: OrchestratorState, policies: OrchestratorPolicies = D
     score = 0.4 * doc_score + 0.6 * hts_conf
     state["confidence"] = float(score)
 
-    if comp_risk == "high":
-        state["needs_human_review"] = True
-    else:
-        state["needs_human_review"] = False
-
+    # high risk always triggers HITL
+    state["needs_human_review"] = (comp_risk == "high")
     return state
 
 
@@ -193,14 +232,18 @@ def finalize(state: OrchestratorState, policies: OrchestratorPolicies = DEFAULT_
     comp_risk = state.get("compliance_risk", "medium")
     conf = float(state.get("confidence", 0.0))
 
-    if comp_risk == "high":
-        decision = "needs_review"
-    elif state.get("needs_human_review"):
-        decision = "needs_review"
-    elif conf >= policies.min_confidence_to_approve:
-        decision = "approve"
+    # If a human explicitly rejected the case, that is final.
+    if state.get("human_review_status") == "rejected":
+        decision = "reject"
     else:
-        decision = "needs_review"
+        if comp_risk == "high":
+            decision = "needs_review"
+        elif state.get("needs_human_review"):
+            decision = "needs_review"
+        elif conf >= policies.min_confidence_to_approve:
+            decision = "approve"
+        else:
+            decision = "needs_review"
 
     state["final_decision"] = decision
     state["final_bundle"] = {
@@ -210,6 +253,11 @@ def finalize(state: OrchestratorState, policies: OrchestratorPolicies = DEFAULT_
         "compliance_risk": state.get("compliance_risk"),
         "confidence": state.get("confidence"),
         "decision": decision,
+        "human_review": {
+            "status": state.get("human_review_status"),
+            "notes": state.get("human_notes"),
+            "overrides": state.get("human_overrides"),
+        },
         "tool_calls": state.get("tool_calls", []),
         "errors": state.get("errors", []),
     }

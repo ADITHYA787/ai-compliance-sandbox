@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional, TypedDict
+from typing import Any, Dict, List, Literal, TypedDict
 
 
 Risk = Literal["low", "medium", "high"]
 Decision = Literal["approve", "needs_review", "reject"]
-Route = Literal["ingestion", "hts", "compliance", "confidence", "finalize"]
+Route = Literal["ingestion", "hts", "compliance", "confidence", "human_review", "finalize"]
 
 
 class ToolCall(TypedDict, total=False):
@@ -39,6 +39,13 @@ class OrchestratorState(TypedDict, total=False):
     route: Route
     confidence: float
     needs_human_review: bool
+
+    # HITL (Human-in-the-loop)
+    human_review_required: bool
+    human_review_status: Literal["pending", "approved", "rejected", "corrected"]
+    human_notes: str
+    human_overrides: Dict[str, Any]
+
     retries: Dict[str, int]  # {"ingestion":0,"hts":0,"compliance":0}
     errors: List[Dict[str, Any]]
 
