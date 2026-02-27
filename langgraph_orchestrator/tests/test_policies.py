@@ -1,13 +1,22 @@
-from orchestrator.nodes import confidence_gate
-from orchestrator.policies import DEFAULT_POLICIES
+from orchestrator.policies import DEFAULT_POLICIES, requires_human_review
 
 
-def test_confidence_gate_sets_score():
-    state = {
-        "doc_quality": {"score": 0.8},
-        "hts_final": {"confidence": 0.7},
-        "compliance_risk": "low",
-    }
-    out = confidence_gate(state, DEFAULT_POLICIES)
-    assert "confidence" in out
-    assert 0.0 <= out["confidence"] <= 1.0
+def test_requires_human_review_high_compliance_risk():
+    state = {"compliance_risk": "high", "confidence": 0.9, "risk_score": 0.1}
+    needs, reason = requires_human_review(state, DEFAULT_POLICIES)
+    assert needs is True
+    assert "High compliance risk" in reason
+
+
+def test_requires_human_review_low_confidence():
+    state = {"compliance_risk": "low", "confidence": 0.10, "risk_score": 0.1}
+    needs, reason = requires_human_review(state, DEFAULT_POLICIES)
+    assert needs is True
+    assert "Confidence" in reason
+
+
+def test_requires_human_review_low_risk_high_confidence():
+    state = {"compliance_risk": "low", "confidence": 0.95, "risk_score": 0.1}
+    needs, reason = requires_human_review(state, DEFAULT_POLICIES)
+    assert needs is False
+    assert reason == ""

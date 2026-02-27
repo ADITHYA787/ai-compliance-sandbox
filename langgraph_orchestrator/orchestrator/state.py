@@ -5,53 +5,84 @@ from typing import Any, Dict, List, Literal, TypedDict
 
 Risk = Literal["low", "medium", "high"]
 Decision = Literal["approve", "needs_review", "reject"]
-Route = Literal["ingestion", "hts", "compliance", "confidence", "human_review", "finalize"]
+Route = Literal[
+    "ingestion",
+    "hts",
+    "compliance_ingestion",
+    "compliance",
+    "confidence",
+    "human_review",
+    "finalize",
+]
 
 
 class ToolCall(TypedDict, total=False):
     tool: str
     method: str
-    request_id: str
     timestamp: str
     status: Literal["ok", "error"]
     meta: Dict[str, Any]
 
 
+class HumanRequest(TypedDict, total=False):
+    reason: str
+    question: str
+    suggested_action: str
+    context: Dict[str, Any]
+
+
+class HumanResponse(TypedDict, total=False):
+    decision: Decision
+    notes: str
+    override_hts_code: str
+    override_origin: str
+
+
 class OrchestratorState(TypedDict, total=False):
+    # Identity/sessioning
+    user_id: str
+    thread_id: str  # REQUIRED for checkpointing (configurable.thread_id)
+
+    # Minimal UI inputs (optional)
+    product_name: str
+    product_description: str
+
     # Inputs
     pdf_uris: List[str]
     shipment_meta: Dict[str, Any]
 
-    # Ingestion outputs
+    # Ingestion outputs (stub for now)
     extracted_json: Dict[str, Any]
-    doc_quality: Dict[str, Any]  # e.g., {"score": 0.0-1.0, "missing_fields": [...]}
+    doc_quality: Dict[str, Any]  # {"score": 0..1, "missing_fields": [...]}
 
-    # HTS outputs
-    hts_candidates: List[Dict[str, Any]]  # each: {"code":..., "score":..., "evidence_refs":[...]}
-    hts_final: Dict[str, Any]            # {"code":..., "confidence":..., "rationale":..., "evidence_refs":[...]}
+    # HTS outputs (stub for now)
+    hts_candidates: List[Dict[str, Any]]
+    hts_final: Dict[str, Any]  # {"code":..., "confidence":..., "rationale":...}
+
+    # Compliance ingestion payload for MCP tools (IMPORTANT)
+    compliance_payload: Dict[str, Any]  # {"product": {...}, "materials": [...], "processes": [...]}
 
     # Compliance outputs
     compliance_findings: List[Dict[str, Any]]
     compliance_risk: Risk
     compliance_final: Dict[str, Any]
 
-    # Orchestration controls
+    # Controls / scoring
     route: Route
     confidence: float
+    risk_score: float
     needs_human_review: bool
+    awaiting_human: bool
 
-    # HITL (Human-in-the-loop)
-    human_review_required: bool
-    human_review_status: Literal["pending", "approved", "rejected", "corrected"]
-    human_notes: str
-    human_overrides: Dict[str, Any]
+    # HITL payloads
+    human_request: HumanRequest
+    human_response: HumanResponse
 
-    retries: Dict[str, int]  # {"ingestion":0,"hts":0,"compliance":0}
+    # Housekeeping
+    retries: Dict[str, int]
+    tool_calls: List[ToolCall]
     errors: List[Dict[str, Any]]
 
-    # Audit
-    tool_calls: List[ToolCall]
-
-    # Output
+    # Final output
     final_decision: Decision
     final_bundle: Dict[str, Any]

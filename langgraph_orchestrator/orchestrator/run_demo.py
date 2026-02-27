@@ -1,50 +1,58 @@
 from __future__ import annotations
 
 import asyncio
-from langgraph.types import Command
+import uuid
 
 from orchestrator.graph import build_orchestrator_app
 
+try:
+    from langgraph.types import Command  # type: ignore
+except Exception:
+    Command = None
+
+
+def make_thread_id(user_id: str) -> str:
+    return f"{user_id}:{uuid.uuid4().hex}"
+
 
 async def main():
-    app = build_orchestrator_app()
+    app = build_orchestrator_app(db_path="./orchestrator_checkpoints.sqlite")
+
+    user_id = "user_123"
+    thread_id = make_thread_id(user_id)
 
     init_state = {
-        "pdf_uris": ["s3://bucket/invoice.pdf"],
+        "user_id": user_id,
+        "thread_id": thread_id,
+        "product_name": "Cotton T-shirt",
+        "product_description": "100% cotton knitted t-shirt for adults",
         "shipment_meta": {"declared_origin": "VN"},
         "retries": {},
         "tool_calls": [],
         "errors": [],
     }
 
-    config = {"configurable": {"thread_id": "demo-case-001"}}
+    config = {"configurable": {"thread_id": thread_id}}
 
     out = await app.ainvoke(init_state, config=config)
 
-    # If the graph interrupted for HITL, out will contain an interrupt payload.
-    interrupt_payload = None
-    if isinstance(out, dict):
-        interrupt_payload = out.get("__interrupt__") or out.get("interrupt")
+    if out.get("awaiting_human") and not out.get("human_response"):
+        print("\n== PAUSED FOR HUMAN REVIEW ==")
+        print("thread_id:", thread_id)
+        print("reason:", (out.get("human_request") or {}).get("reason"))
 
-    if interrupt_payload is not None:
-        print("\n--- HITL REQUIRED ---")
-        print("Interrupt payload:", interrupt_payload)
+        human_response = {"decision": "needs_review", "notes": "Send to analyst."}
 
-        # Simulate a human decision (replace this with your HITL dashboard input)
-        human_decision = {
-            "action": "approve",  # or "reject" / "correct"
-            "notes": "Reviewed and approved in demo.",
-            "overrides": {},
-        }
+        if Command is not None:
+            out = await app.ainvoke(Command(resume={"human_response": human_response}), config=config)
+        else:
+            out = await app.ainvoke({"human_response": human_response}, config=config)
 
-        out = await app.ainvoke(Command(resume=human_decision), config=config)
-
-    print("FINAL DECISION:", out.get("final_decision"))
-    print("CONFIDENCE:", out.get("confidence"))
-    print("HTS:", (out.get("hts_final") or {}).get("code"))
-    print("COMPLIANCE RISK:", out.get("compliance_risk"))
-    print("COMPLIANCE GATE:", (out.get("compliance_final") or {}).get("gate"))
-    print("TOOL CALLS:", len(out.get("tool_calls", [])))
+    print("\n== FINAL ==")
+    print("decision:", out.get("final_decision"))
+    print("gate:", (out.get("compliance_final") or {}).get("gate"))
+    print("risk:", out.get("compliance_risk"))
+    print("recommended_action:", (out.get("compliance_final") or {}).get("recommended_action"))
 
 
 if __name__ == "__main__":
