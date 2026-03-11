@@ -2,7 +2,6 @@ import asyncio
 from contextlib import AsyncExitStack
 import os
 from typing import Optional
-from unittest import result
 from dotenv import load_dotenv
 from google import genai
 from mcp import ClientSession, StdioServerParameters, stdio_client
