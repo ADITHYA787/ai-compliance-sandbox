@@ -17,4 +17,5 @@ artifacts
 tests/test_compliance_data_server.py
 tests/test_determine_textile_origin.py
 tests/test_uflpa.py
-tests/tests_search_smoke.py
+tests/tests_search_smoke.py.DS_Store
+*.docx

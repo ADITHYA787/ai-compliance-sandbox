@@ -6,8 +6,13 @@ from typing import Any, Dict
 from .state import OrchestratorState
 from .policies import OrchestratorPolicies, DEFAULT_POLICIES
 
+from langgraph.types import interrupt
+
 from compliance_screening_agent import run_compliance
-from .hts_classification_agent import run_hts_classification
+from hts_classification_agent import run_hts_classification
+from document_ingestion_agent import run_ingestion
+
+REQUIRED_FIELDS = ["line_items", "parties", "declared_origin"]
 
 
 def _utc_now() -> str:
@@ -46,35 +51,57 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
 
 
 # -------------------------
-# Ingestion node (still stub)
+# Ingestion node (REAL)
 # -------------------------
-def run_ingestion_agent(state: OrchestratorState) -> OrchestratorState:
+async def run_ingestion_agent(state: OrchestratorState) -> OrchestratorState:
     _bump_retry(state, "ingestion")
 
-    _log_tool_call(
-        state,
-        tool="document-processor",
-        method="extract",
-        status="ok",
-        meta={"source": "stub"},
-    )
+    try:
+        pdf_uris = state.get("pdf_uris") or []
+        shipment_meta = state.get("shipment_meta") or {}
 
-    state["extracted_json"] = {
-        "line_items": [
-            {
-                "description": "Cotton t-shirt",
-                "qty": 100,
-                "unit_price": 5.0,
-                "total_price": 500.0,
-            }
-        ],
-        "parties": {
-            "exporter": "Example Export LLC",
-            "importer": "Example Import Inc",
-        },
-        "declared_origin": "VN",
-    }
-    state["doc_quality"] = {"score": 0.82, "missing_fields": []}
+        report = await run_ingestion(
+            pdf_uris=pdf_uris,
+            shipment_meta=shipment_meta,
+        )
+
+        state["extracted_json"] = {
+            "line_items": report.get("line_items") or [],
+            "parties": report.get("parties") or {},
+            "declared_origin": report.get("declared_origin"),
+        }
+        state["doc_quality"] = report.get("doc_quality") or {
+            "score": 0.0,
+            "missing_fields": REQUIRED_FIELDS,
+        }
+
+        _log_tool_call(
+            state,
+            tool="document-processor",
+            method="extract_document",
+            status="ok",
+            meta={
+                "pdf_count": len(pdf_uris),
+                "items_found": len(state["extracted_json"]["line_items"]),
+                "doc_quality_score": state["doc_quality"].get("score"),
+            },
+        )
+
+    except Exception as e:
+        _log_tool_call(
+            state,
+            tool="document-processor",
+            method="extract_document",
+            status="error",
+            meta={"error": str(e)},
+        )
+        state.setdefault("errors", []).append({"step": "ingestion", "error": str(e)})
+        state["extracted_json"] = {}
+        state["doc_quality"] = {
+            "score": 0.0,
+            "missing_fields": ["line_items", "parties", "declared_origin"],
+        }
+
     return state
 
 
@@ -198,14 +225,10 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
     _bump_retry(state, "compliance")
 
     try:
-        extracted = state.get("extracted_json", {}) or {}
-        shipment_meta = state.get("shipment_meta", {}) or {}
-        hts_final = state.get("hts_final", {}) or {}
-
-        payload = {
-            "extracted_json": extracted,
-            "shipment_meta": shipment_meta,
-            "hts_final": hts_final,
+        payload = state.get("compliance_payload") or {
+            "extracted_json": state.get("extracted_json") or {},
+            "shipment_meta": state.get("shipment_meta") or {},
+            "hts_final": state.get("hts_final") or {},
         }
 
         _log_tool_call(
@@ -249,6 +272,40 @@ async def run_compliance_agent(state: OrchestratorState) -> OrchestratorState:
         }
         state["compliance_findings"] = []
 
+    return state
+
+
+# -------------------------
+# Compliance payload builder
+# -------------------------
+def build_compliance_payload(state: OrchestratorState) -> OrchestratorState:
+    state["compliance_payload"] = {
+        "extracted_json": state.get("extracted_json") or {},
+        "shipment_meta": state.get("shipment_meta") or {},
+        "hts_final": state.get("hts_final") or {},
+    }
+    return state
+
+
+# -------------------------
+# Human review (HITL)
+# -------------------------
+def human_review(state: OrchestratorState) -> OrchestratorState:
+    state["awaiting_human"] = True
+
+    review_payload = {
+        "extracted_json": state.get("extracted_json"),
+        "hts_final": state.get("hts_final"),
+        "compliance_final": state.get("compliance_final"),
+        "compliance_risk": state.get("compliance_risk"),
+        "confidence": state.get("confidence"),
+        "errors": state.get("errors", []),
+    }
+
+    human_response = interrupt(review_payload)
+
+    state["awaiting_human"] = False
+    state["human_response"] = human_response or {}
     return state
 
 

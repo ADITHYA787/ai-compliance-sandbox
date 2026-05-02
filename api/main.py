@@ -4,10 +4,11 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
-from api.routes import v1
+from api.routes import v1, submissions
 
 app = FastAPI(title="AQACS DEV API", version="0.0.1")
 app.include_router(v1.router, prefix="/v1")
+app.include_router(submissions.router, prefix="/v1")
 
 
 @app.get("/", response_class=HTMLResponse)

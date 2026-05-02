@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Literal, TypedDict
 
 Risk = Literal["low", "medium", "high"]
 Decision = Literal["approve", "needs_review", "reject"]
-Route = Literal["ingestion", "hts", "compliance", "confidence", "finalize"]
+Route = Literal["ingestion", "hts", "compliance_ingestion", "compliance", "confidence", "human_review", "finalize"]
 
 
 class ToolCall(TypedDict, total=False):
@@ -27,6 +27,7 @@ class OrchestratorState(TypedDict, total=False):
     hts_candidates: List[Dict[str, Any]]
     hts_final: Dict[str, Any]
 
+    compliance_payload: Dict[str, Any]
     compliance_findings: List[Dict[str, Any]]
     compliance_risk: Risk
     compliance_final: Dict[str, Any]
@@ -34,6 +35,8 @@ class OrchestratorState(TypedDict, total=False):
     route: Route
     confidence: float
     needs_human_review: bool
+    awaiting_human: bool
+    human_response: Dict[str, Any]
     retries: Dict[str, int]
     errors: List[Dict[str, Any]]
 

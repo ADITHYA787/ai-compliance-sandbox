@@ -20,4 +20,4 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     ports: ["6333:6333"]
-    volumes: ["/Users/amoghagadde/Desktop/Amogha/BulkMagic/Compliance_Tool/qdrant-storage:/qdrant/storage"]
+    volumes: ["./qdrant-storage:/qdrant/storage"]
